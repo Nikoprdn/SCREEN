@@ -15,8 +15,9 @@
     2. la playlist Monte-Carlo ; 3. la playlist Night Mood ; 4. la playlist 100 % Mix DJ.
   Fond : la couleur de la radio en aplat, avec le mur de ses pochettes (d'après la boucle vidéo).
   Titres : API Infomaniak (metadata-all-cover) de chaque flux, relue toutes les 15 s.
-  Pochettes manquantes : iTunes ; à défaut, le sigle de la radio. 100 % Mix DJ : les pochettes de la radio
-  (visuels des DJ avec le sigle), sans recherche iTunes ; à défaut, le sigle jaune.
+  Pochettes : uniquement celles qu'envoie Infomaniak ; à défaut, le sigle de la radio (jamais de pochette cherchée ailleurs).
+  100 % Mix DJ : Infomaniak n'envoie pas de pochette, la page prend le visuel de l'émission (podcasts Ausha,
+  lus dans app-podcasts.json publié par le site), reconnu par le nom de l'émission ou du DJ ; à défaut, le sigle jaune.
   Barre de progression, toujours affichée : durée réelle de diffusion du titre quand l'écran l'a déjà vu passer ;
   sinon durée du titre sur iTunes ; sinon durée moyenne des derniers titres de la radio.
 
@@ -93,6 +94,8 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
 /* vues 2 à 4 · une playlist */
 .focus{display:grid;grid-template-columns:auto minmax(0,1fr) 29vw;grid-template-rows:auto 1fr;grid-template-areas:"logo logo clock" "cover now list";column-gap:3.4vw;padding:5vh 4.2vw 6vh 5vw;align-items:center}
 .focus .logo{grid-area:logo;height:15vh}
+.focus::before{content:"";position:absolute;top:0;right:0;bottom:0;width:46vw;background:linear-gradient(90deg,transparent,var(--cd));opacity:.5;pointer-events:none}
+.focus>*{position:relative}
 .clock{grid-area:clock;justify-self:end;text-align:right}
 .clk{display:block;font-size:2.8vw;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
 .dte{display:block;margin-top:1vh;font-size:.95vw;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.85)}
@@ -102,15 +105,15 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
 .focus .tt{font-size:3.9vw;margin-top:2.4vh;-webkit-line-clamp:3}
 .focus .ar{font-size:2.1vw;margin-top:1.6vh}
 .focus .bar{margin-top:4vh;max-width:26vw}
-.list{grid-area:list;align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-width:0;padding:3vh 1.8vw;border-radius:1.6vw;background:rgba(0,0,0,.42)}
-.list h3{font-size:1vw;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.8);padding-bottom:1.6vh;border-bottom:1px solid rgba(255,255,255,.28)}
+.list{grid-area:list;align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-width:0;padding:0;text-shadow:0 .2vh 1.6vh var(--cd)}
+.list h3{font-size:1vw;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.8);padding-bottom:1.4vh;border-bottom:1px solid rgba(255,255,255,.55)}
 .list ol{list-style:none}
-.list li{display:grid;grid-template-columns:3.4vw 4.6vw minmax(0,1fr);column-gap:1vw;align-items:center;padding:1.7vh 0;border-bottom:1px solid rgba(255,255,255,.14)}
+.list li{display:grid;grid-template-columns:3.4vw 4.6vw minmax(0,1fr);column-gap:1vw;align-items:center;padding:1.9vh 0;border-bottom:1px solid rgba(255,255,255,.22)}
 .list li:last-child{border-bottom:0;padding-bottom:0}
-.list time{font-size:1.1vw;font-weight:600;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.85)}
-.list img{width:4.6vw;height:4.6vw;border-radius:.7vw;object-fit:cover;background:rgba(0,0,0,.2);display:block}
+.list time{font-size:1.05vw;font-weight:500;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.85)}
+.list img{width:4.6vw;height:4.6vw;border-radius:.7vw;object-fit:cover;background:rgba(0,0,0,.15);display:block;box-shadow:0 1vh 2.4vh -1vh rgba(0,0,0,.5)}
 .list b,.list span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.list b{font-size:1.4vw;font-weight:600}
+.list b{font-size:1.4vw;font-weight:500}
 .list span{font-size:1.15vw;color:rgba(255,255,255,.78);margin-top:.3vh}
 
 @media (prefers-reduced-motion:reduce){.mcol{animation:none}.dot{animation:none}}
@@ -136,7 +139,7 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
   var RADIOS = [
     { key: 'montecarlo', id: 'radiomonaco', name: 'Monte-Carlo',  c: '#E4032E', cd: '#6b0015', ct: '#E4032E', logo: BRAND.logo_mc, sig: BRAND.sig_mc, idle: 'The Sound of Monte-Carlo' },
     { key: 'nightmood',  id: 'nightmood',   name: 'Night Mood',   c: '#8A5AA1', cd: '#3c2549', ct: '#8A5AA1', logo: BRAND.logo_nm, sig: BRAND.sig_nm, idle: 'La playlist Night Mood' },
-    { key: 'mixdj',      id: 'mixdj',       name: '100 % Mix DJ', c: '#F59C00', cd: '#8a5200', ct: '#D98700', logo: BRAND.logo_dj, sig: BRAND.sig_dj, idle: '100 % Mix DJ', noItunes: true }
+    { key: 'mixdj',      id: 'mixdj',       name: '100 % Mix DJ', c: '#F59C00', cd: '#8a5200', ct: '#D98700', logo: BRAND.logo_dj, sig: BRAND.sig_dj, idle: '100 % Mix DJ', dj: true }
   ];
 
   // ---------- mise en forme : « DUA LIPA x X - TITRE » → artiste / titre, sans tout en capitales ----------
@@ -171,8 +174,22 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     pending[t.raw] = p; return p;
   };
   var BAD = {};
-  var coverOf = function (s, t) { return !t ? '' : (t.cover && !BAD[t.cover] ? t.cover : '') || (s.r.noItunes ? '' : COV.o[t.raw]) || ''; };
-  var needs = function (s, t) { return !s.r.noItunes && (!t.cover || BAD[t.cover]) && COV.o[t.raw] === undefined; };
+  // 100 % Mix DJ : visuels des émissions (podcasts Ausha), publiés par le site
+  var DJ = [];   // [{ n: nom normalisé, sub: DJ normalisé, imgs: [adresses] }]
+  var norm = function (x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''); };
+  var djCover = function (t) {
+    var a = norm(t.title), b = norm(t.artist), hit = null;
+    if (!a && !b) return '';
+    DJ.forEach(function (d) {
+      if (hit) return;
+      if ((a && (a.indexOf(d.n) === 0 || d.n.indexOf(a) === 0)) || (b && (b.indexOf(d.n) === 0)) || (d.sub && ((b && (b === d.sub || d.sub.indexOf(b) >= 0 || b.indexOf(d.sub) >= 0)) || (a && a.indexOf(d.sub) >= 0)))) hit = d;
+    });
+    if (!hit) return '';
+    for (var i = 0; i < hit.imgs.length; i++) if (!BAD[hit.imgs[i]]) return hit.imgs[i];
+    return '';
+  };
+  // pochette d'un titre : celle d'Infomaniak, et rien d'autre (sauf 100 % Mix DJ : le visuel de l'émission)
+  var coverOf = function (s, t) { return !t ? '' : (t.cover && !BAD[t.cover] ? t.cover : '') || (s.r.dj ? djCover(t) : ''); };
 
   // ---------- construction : les bandes du fond, la vue « trois radios », une vue par playlist ----------
   var walls = document.getElementById('walls'), views = document.getElementById('views');
@@ -210,7 +227,7 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     };
     probe.onerror = function () {
       if (src === s.r.sig) return; BAD[src] = 1; s.cover = '';
-      if (t && needs(s, t)) itunes(t).then(function (a) { if (s.raw === t.raw) showCover(s, a || '', t); }); else showCover(s, '', t);
+      showCover(s, coverOf(s, t), t);
     };
     probe.src = src;
   };
@@ -218,7 +235,8 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
   // ---------- mur de pochettes de la radio ----------
   var N = 9;   // 9 colonnes : chaque bande d'un tiers d'écran montre exactement 3 pochettes entières
   var paintWall = function (s) {
-    var C = []; s.all.forEach(function (t) { var c = t.cover || COV.o[t.raw] || ''; if (c && !BAD[c] && C.indexOf(c) < 0) C.push(c); });
+    var C = []; s.all.forEach(function (t) { var c = t.cover || ''; if (c && !BAD[c] && C.indexOf(c) < 0) C.push(c); });
+    if (s.r.dj) DJ.forEach(function (d) { d.imgs.slice(0, 3).forEach(function (c) { if (!BAD[c] && C.indexOf(c) < 0) C.push(c); }); });
     if (C.length < 6) return;
     var box = s.wall;
     if (!s.set) {
@@ -269,7 +287,7 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     if (raw !== s.raw) {
       var first = s.raw === null; s.raw = raw; setNow(s, now, first); s.start = now ? now.date : 0;
       showCover(s, coverOf(s, now), now);
-      if (now && !s.r.noItunes && (needs(s, now) || (!DUR.o[now.raw] && COV.o[now.raw] === undefined))) itunes(now).then(function () { if (s.raw === now.raw) showCover(s, coverOf(s, now), now); drawList(s); progress(); });
+      if (now && !s.r.dj && !DUR.o[now.raw] && COV.o[now.raw] === undefined) itunes(now).then(progress);   // iTunes : uniquement pour estimer la durée
     }
     drawList(s); paintWall(s); progress();
   };
@@ -281,7 +299,6 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
       .catch(function () { /* on garde l'affichage précédent */ })
       .then(function () {
         render(s);
-        s.all.slice(0, 6).filter(function (t) { return needs(s, t); }).forEach(function (t) { itunes(t).then(function () { drawList(s); }); });
       });
   };
   // pochette qui ne se charge pas dans la playlist ou dans le mur
@@ -290,8 +307,19 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     var s = S.filter(function (x) { return x.strip.contains(im) || x.focus.contains(im); })[0]; if (!s) return;
     BAD[im.src] = 1;
     if (s.strip.contains(im)) { var ok = Object.keys(s.set || {}).filter(function (x) { return !BAD[x]; }); if (ok.length) im.src = ok[Math.floor(Math.random() * ok.length)]; else im.style.visibility = 'hidden'; return; }
-    if (im.parentNode && im.parentNode.tagName === 'LI') { im.src = s.r.sig; var t = s.all.filter(function (x) { return x.raw === im.dataset.raw; })[0]; if (t && needs(s, t)) itunes(t).then(function () { drawList(s); }); }
+    if (im.parentNode && im.parentNode.tagName === 'LI') im.src = s.r.sig;
   }, true);
+  var loadDj = function () {
+    fetch('https://nikoprdn.github.io/RM-test/app-podcasts.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) {
+      var L = (j.shows || []).filter(function (x) { return x.feed === 'mixdj'; }).map(function (x) {
+        return { n: norm(x.name), sub: norm(String(x.sub || '').replace(/^by\s+/i, '')), imgs: (x.eps || []).map(function (e) { return String(e.img || '').replace('_400x400.', '_1400x1400.'); }).filter(function (u, i, a) { return u && a.indexOf(u) === i; }) };
+      }).filter(function (d) { return d.n && d.imgs.length; });
+      if (!L.length) return;
+      DJ = L;
+      S.forEach(function (s) { if (!s.r.dj) return; showCover(s, coverOf(s, nowOf(s)), nowOf(s)); drawList(s); paintWall(s); });
+    }).catch(function () {});
+  };
+  loadDj(); setInterval(loadDj, 3600 * 1000);
   var loadAll = function () { S.forEach(load); };
   loadAll(); setInterval(loadAll, POLL);
 
