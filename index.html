@@ -1,1 +1,284 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio Monaco — En ce moment à l’antenne</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F6F3EE">
+<!--
+  Écran d'affichage « En ce moment à l'antenne » — Radio Monaco.
+  Page autonome : à poser dans rm-site/public/ecran/index.html
+  → https://nikoprdn.github.io/RM-test/ecran/
 
+  Titres : API Infomaniak (metadata-all-cover) du flux
+  https://radiomonaco.ice.infomaniak.ch/radiomonaco-128.mp3, relue toutes les 15 s.
+  Pochettes manquantes : recherche iTunes.
+  Autre radio : ?radio=nightmood (ou paris, mixdj). Sans paramètre : Monte-Carlo.
+-->
+<style>
+@font-face{font-family:'Barlow';src:url(https://nikoprdn.github.io/RM-test/assets/Barlow-Light.ttf) format('truetype');font-weight:300;font-display:swap}
+@font-face{font-family:'Barlow';src:url(https://nikoprdn.github.io/RM-test/assets/Barlow-Regular.ttf) format('truetype');font-weight:400;font-display:swap}
+@font-face{font-family:'Barlow';src:url(https://nikoprdn.github.io/RM-test/assets/Barlow-Medium.ttf) format('truetype');font-weight:500;font-display:swap}
+@font-face{font-family:'Barlow';src:url(https://nikoprdn.github.io/RM-test/assets/Barlow-SemiBold.ttf) format('truetype');font-weight:600;font-display:swap}
+
+:root{--ink:#141218;--muted:#6A6570;--bg:#F6F3EE;--line:rgba(20,18,24,.12);--c:#E4032E;--card:#fff;--veil:246,243,238}
+html.nm{--ink:#fff;--muted:rgba(255,255,255,.62);--bg:#0f0b15;--line:rgba(255,255,255,.16);--c:#b88ad0;--card:rgba(255,255,255,.07);--veil:15,11,21}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);cursor:none}
+body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smoothing:antialiased;font-size:1vw}
+
+/* ---------- fond : mosaïque des pochettes passées à l'antenne ---------- */
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden;display:grid;grid-template-columns:repeat(var(--n,9),minmax(0,1fr));gap:1.1vw;padding:0 1.1vw}
+.bg::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(var(--veil),.9) 0,rgba(var(--veil),0) 22%),radial-gradient(ellipse 72% 78% at 50% 52%,rgba(var(--veil),.96) 30%,rgba(var(--veil),.86) 62%,rgba(var(--veil),.68) 100%)}
+html.nm .bg::before{content:"";position:absolute;inset:0;z-index:1;background:#8A5AA1;mix-blend-mode:color;opacity:.85}
+.col{display:flex;flex-direction:column;gap:1.1vw;animation:up var(--t,260s) linear var(--ph,0s) infinite;will-change:transform}
+.col:nth-child(even){animation-direction:reverse}
+.col img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:1vw;opacity:0;filter:saturate(.9);transition:opacity 2.4s ease}
+.col img.in{opacity:1}
+@keyframes up{to{transform:translateY(-50%)}}
+
+/* ---------- scène ---------- */
+.stage{position:relative;z-index:2;height:100vh;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:5vw;padding:4.6vh 5.2vw 5vh}
+.top{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;height:7vh}
+.logo{height:5.4vh;width:auto;display:block}
+html.nm .logo{filter:brightness(0) invert(1)}
+.clock{font-size:2.3vw;font-weight:500;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.clock small{display:block;text-align:right;font-size:.95vw;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-top:.2vh}
+
+/* pochette du titre en cours */
+.cover{grid-row:2 / 4;align-self:center;position:relative;width:min(64vh,40vw);aspect-ratio:1}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:1.6vw;background:#E9E9EB;box-shadow:0 4vh 9vh -4vh rgba(0,0,0,.45);opacity:0;transform:scale(.97);transition:opacity 1.6s ease,transform 2.2s cubic-bezier(.16,.84,.12,1)}
+html.nm .cover img{background:rgba(255,255,255,.08);box-shadow:0 4vh 10vh -3vh rgba(154,107,179,.7)}
+.cover img.on{opacity:1;transform:none}
+
+/* titre */
+.now{grid-row:2;align-self:center;min-width:0;padding-top:2vh}
+.kick{display:flex;align-items:center;gap:.9vw;font-size:1.05vw;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--c)}
+.kick i{font-style:normal;font-weight:500;letter-spacing:.06em;text-transform:none;color:var(--muted);font-size:1.15vw}
+.dot{width:.7vw;height:.7vw;border-radius:50%;background:var(--c);animation:pulse 2.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 45%,transparent)}60%{box-shadow:0 0 0 .7vw transparent}}
+.tt{margin-top:2.6vh;font-size:4.6vw;font-weight:500;line-height:1.04;letter-spacing:-.025em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ar{margin-top:1.8vh;font-size:2.1vw;font-weight:400;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{margin-top:4.4vh;height:3px;border-radius:3px;background:var(--line);overflow:hidden;max-width:34vw}
+.bar i{display:block;height:100%;width:0;background:var(--c);transition:width 1s linear}
+.bar[hidden]{display:none}
+.swap{transition:opacity .7s ease,transform .9s cubic-bezier(.16,.84,.12,1)}
+.out{opacity:0;transform:translateY(1.4vh)}
+
+/* juste avant */
+.prev{grid-row:3;align-self:end;min-width:0}
+.prev h2{font-size:1.05vw;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);padding-bottom:1.2vh;border-bottom:1px solid var(--ink)}
+.prev ol{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:2.2vw}
+.prev li{display:grid;grid-template-columns:5.2vw minmax(0,1fr);column-gap:1.1vw;align-items:center;padding-top:2vh}
+.prev img{width:5.2vw;height:5.2vw;border-radius:.7vw;object-fit:cover;background:#E9E9EB;display:block}
+html.nm .prev img{background:rgba(255,255,255,.08)}
+.prev b,.prev span,.prev time{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prev time{font-size:.95vw;font-weight:600;font-variant-numeric:tabular-nums;color:var(--c)}
+.prev b{font-size:1.25vw;font-weight:500;margin-top:.3vh}
+.prev span{font-size:1.05vw;color:var(--muted);margin-top:.2vh}
+
+.idle .kick i,.idle .bar{display:none}
+
+/* écran vertical */
+@media (orientation:portrait){
+  body{font-size:1vh}
+  .bg::after{background:rgba(var(--veil),.9)}
+  .stage{grid-template-columns:1fr;grid-template-rows:auto auto auto 1fr;row-gap:3.2vh;padding:4vh 6vw}
+  .cover{grid-row:2;width:min(88vw,40vh);justify-self:start}
+  .tt{margin-top:1.6vh}.bar{margin-top:2.6vh}
+  .now{grid-row:3;padding:0}
+  .prev{grid-row:4}
+  .clock{font-size:3.4vw}.clock small{font-size:1.4vw}
+  .kick{font-size:1.9vw;gap:1.6vw}.kick i{font-size:2vw}.dot{width:1.2vw;height:1.2vw}
+  .tt{font-size:7.4vw}.ar{font-size:3.6vw}.bar{max-width:none}
+  .prev h2{font-size:1.9vw}.prev ol{grid-template-columns:1fr}
+  .prev li{grid-template-columns:9vw minmax(0,1fr);column-gap:3vw;padding-top:1.4vh}
+  .prev img{width:9vw;height:9vw;border-radius:1.2vw}
+  .prev time{font-size:1.8vw}.prev b{font-size:2.6vw}.prev span{font-size:2.1vw}
+}
+@media (prefers-reduced-motion:reduce){.col{animation:none}.dot{animation:none}}
+</style>
+</head>
+<body>
+<div class="bg" id="bg" aria-hidden="true"></div>
+
+<main class="stage" id="stage">
+  <header class="top">
+    <img class="logo" id="logo" src="https://nikoprdn.github.io/RM-test/assets/wr-montecarlo-ink.png" alt="Radio Monaco">
+    <div class="clock"><span id="clock">--:--</span><small id="date"></small></div>
+  </header>
+
+  <div class="cover" id="cover"></div>
+
+  <section class="now" aria-live="polite">
+    <div class="swap" id="nowbox">
+      <p class="kick"><span class="dot"></span><span id="kick">En ce moment</span><i id="since"></i></p>
+      <h1 class="tt" id="tt">Radio Monaco</h1>
+      <p class="ar" id="ar"></p>
+    </div>
+    <div class="bar" id="bar" hidden><i id="prog"></i></div>
+  </section>
+
+  <section class="prev" id="prev" hidden>
+    <h2>Juste avant</h2>
+    <ol id="prevlist"></ol>
+  </section>
+</main>
+
+<script>
+(() => {
+  // ---------- réglages ----------
+  const A = 'https://nikoprdn.github.io/RM-test/assets/';
+  const RADIOS = {
+    montecarlo: { id: 'radiomonaco',      logo: 'wr-montecarlo-ink.png', mark: 'rm-cover-mc.png',        idle: ['The Sound of', 'Monte-Carlo.'] },
+    paris:      { id: 'radiomonacoparis', logo: 'wr-paris-ink.png',      mark: 'rm-cover-mc.png',        idle: ['The Sound of', 'Monte-Carlo.'] },
+    mixdj:      { id: 'mixdj',            logo: 'wr-mixdj-ink.png',      mark: 'rm-cover-mixdj.png',     idle: ['100 %', 'Mix DJ.'], c: '#F59C00' },
+    nightmood:  { id: 'nightmood',        logo: 'wr-nightmood-ink.png',  mark: 'rm-cover-nightmood.png', idle: ['La playlist', 'Night Mood.'], night: true }
+  };
+  const key = (new URLSearchParams(location.search).get('radio') || '').toLowerCase();
+  const R = RADIOS[key] || RADIOS.montecarlo;
+  const API = `https://metadata.infomaniak.com/api/radio/${R.id}/metadata-all-cover`;
+  const POLL = 15000;                 // relecture de l'antenne
+  const RELOAD = 6 * 3600 * 1000;     // rechargement complet de la page, par précaution (écran allumé en continu)
+
+  if (R.night) document.documentElement.classList.add('nm');
+  if (R.c) document.documentElement.style.setProperty('--c', R.c);
+  const $ = (id) => document.getElementById(id);
+  $('logo').src = A + R.logo;
+
+  // ---------- mise en forme : « DUA LIPA x X - TITRE » → artiste / titre, sans tout en capitales ----------
+  const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nice1 = (s) => { s = (s || '').replace(/\s+/g, ' ').trim(); const l = s.replace(/[^A-Za-zÀ-ÿ]/g, ''); const up = l.replace(/[^A-ZÀ-Þ]/g, '').length; if (l.length && up / l.length > 0.6) s = s.toLowerCase().replace(/(^|[\s(\-&/"«])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase()); return s.replace(/ (Feat|Ft)\.? /gi, ' feat. ').replace(/ X /g, ' x ').replace(/ Vs\.? /gi, ' vs '); };
+  const nice = (x) => { const k = (x || '').indexOf(' ('); return k > 0 ? nice1(x.slice(0, k)) + ' ' + nice1(x.slice(k + 1)) : nice1(x); };
+  const parse = (x) => { const raw = x.title || ''; const i = raw.indexOf(' - '); const artist = i > 0 ? raw.slice(0, i) : ''; const title = i > 0 ? raw.slice(i + 3) : raw; return { date: x.date, dur: x.duration || 0, raw, cover: x.cover || '', artist: nice(artist), title: nice(title) }; };
+  const junk = (t) => !t.title || /^radio monaco$/i.test(t.title) || /^radio monaco$/i.test(t.artist) || (t.dur && t.dur < 45 && !t.artist);
+
+  // ---------- heure de Monaco ----------
+  const fT = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Monaco', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const fW = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Monaco', weekday: 'long', day: 'numeric', month: 'long' });
+  const hhmm = (s) => fT.format(new Date(s * 1000));
+  const tick = () => { const d = new Date(); $('clock').textContent = fT.format(d); $('date').textContent = fW.format(d); };
+  tick(); setInterval(tick, 1000);
+
+  // ---------- pochettes manquantes : iTunes (pochette en grand + durée du titre) ----------
+  let store = {}; try { store = JSON.parse(localStorage.getItem('rm-ecran') || '{}'); } catch (e) {}
+  const save = () => { try { const k = Object.keys(store); if (k.length > 400) k.slice(0, k.length - 400).forEach((x) => delete store[x]); localStorage.setItem('rm-ecran', JSON.stringify(store)); } catch (e) {} };
+  const pending = new Map();
+  const itunes = (t) => {
+    if (store[t.raw]) return Promise.resolve(store[t.raw]);
+    if (pending.has(t.raw)) return pending.get(t.raw);
+    const q = encodeURIComponent((t.artist.split(/ x | feat\. | & | vs |, /i)[0] + ' ' + t.title).replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/\s+/g, ' ').trim());
+    const p = fetch('https://itunes.apple.com/search?media=music&entity=song&limit=1&country=fr&term=' + q)
+      .then((r) => r.json())
+      .then((j) => { const h = j.results && j.results[0]; store[t.raw] = { a: h && h.artworkUrl100 ? h.artworkUrl100.replace('100x100', '1000x1000') : '', d: h && h.trackTimeMillis ? Math.round(h.trackTimeMillis / 1000) : 0 }; save(); return store[t.raw]; })
+      .catch(() => ({ a: '', d: 0 }))
+      .finally(() => pending.delete(t.raw));
+    pending.set(t.raw, p); return p;
+  };
+  const coverOf = (t) => t.cover || (store[t.raw] && store[t.raw].a) || '';
+
+  // ---------- pochette du titre en cours (fondu enchaîné) ----------
+  let shownCover = '';
+  const showCover = (src) => {
+    src = src || A + R.mark; if (src === shownCover) return; shownCover = src;
+    const box = $('cover'), im = new Image(); im.alt = '';
+    const go = () => { box.appendChild(im); requestAnimationFrame(() => requestAnimationFrame(() => { im.classList.add('on'); [...box.children].forEach((x) => { if (x !== im) { x.classList.remove('on'); setTimeout(() => x.remove(), 1800); } }); })); };
+    im.onload = go; im.onerror = () => { if (src !== A + R.mark) { shownCover = ''; showCover(''); } };
+    im.src = src;
+  };
+
+  // ---------- fond ----------
+  const B = $('bg'); let bgKey = '', bgSet = new Set();
+  const paintBg = (list) => {
+    const C = []; list.forEach((t) => { const c = coverOf(t); if (c && !C.includes(c)) C.push(c); });
+    const vw = innerWidth, n = C.length < 8 ? 0 : Math.max(4, Math.min(12, Math.round(vw / 210)));
+    const k = n + ':' + vw + ':' + innerHeight;
+    if (k !== bgKey) {
+      bgKey = k; B.style.setProperty('--n', n); bgSet = new Set(C);
+      if (!n) { B.innerHTML = ''; return; }
+      const gap = vw * 0.011, cell = (vw - 2 * gap - (n - 1) * gap) / n + gap, need = Math.ceil((innerHeight + 200) / cell) + 1, per = Math.max(1, Math.ceil(C.length / n));
+      let h = '';
+      for (let c = 0; c < n; c++) { const len = Math.max(per, need), set = []; for (let j = 0; j < len; j++) set.push(C[(c * per + j) % C.length]); const t = 260 + (c % 3) * 70; h += `<div class="col" style="--t:${t}s;--ph:-${(((c * 0.37) % 1) * t).toFixed(1)}s">${[...set, ...set].map((x) => `<img src="${esc(x)}" alt="" decoding="async">`).join('')}</div>`; }
+      B.innerHTML = h;
+      B.querySelectorAll('img').forEach((i, j) => { const on = () => setTimeout(() => i.classList.add('in'), 40 * (j % 25)); if (i.complete && i.naturalWidth) on(); else i.addEventListener('load', on, { once: true }); });
+      return;
+    }
+    if (!n) return;
+    // nouveaux titres : leur pochette prend une case au hasard, en fondu
+    const cols = B.querySelectorAll('.col');
+    C.filter((x) => !bgSet.has(x)).slice(0, 4).forEach((x) => {
+      bgSet.add(x); const col = cols[Math.floor(Math.random() * cols.length)]; if (!col) return;
+      const im = col.children, half = im.length / 2, j = Math.floor(Math.random() * half);
+      [im[j], im[j + half]].forEach((el) => { if (!el) return; el.classList.remove('in'); setTimeout(() => { el.src = x; el.addEventListener('load', () => el.classList.add('in'), { once: true }); }, 2400); });
+    });
+  };
+
+  // ---------- affichage ----------
+  let curRaw = null, curStart = 0, curDur = 0, all = [];
+  const setNow = (t, instant) => {
+    const box = $('nowbox'), stage = $('stage');
+    const apply = () => {
+      if (t) {
+        stage.classList.remove('idle');
+        $('kick').textContent = 'En ce moment'; $('since').textContent = 'depuis ' + hhmm(t.date);
+        $('tt').textContent = t.title; $('ar').textContent = t.artist;
+      } else {
+        stage.classList.add('idle');
+        $('kick').textContent = 'En direct'; $('since').textContent = '';
+        $('tt').innerHTML = esc(R.idle[0]) + '<br>' + esc(R.idle[1]); $('ar').textContent = 'Radio Monaco';
+      }
+      box.classList.remove('out');
+    };
+    if (instant) { apply(); return; }
+    box.classList.add('out'); setTimeout(apply, 700);
+  };
+
+  const drawPrev = (past) => {
+    const P = past.slice(0, 3); $('prev').hidden = !P.length;
+    $('prevlist').innerHTML = P.map((t) => `<li><img src="${esc(coverOf(t) || A + R.mark)}" alt=""><div><time>${hhmm(t.date)}</time><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div></li>`).join('');
+  };
+
+  const progress = () => {
+    const bar = $('bar');
+    if (!curRaw || !curDur) { bar.hidden = true; return; }
+    const el = Date.now() / 1000 - curStart; bar.hidden = el > curDur + 30;
+    $('prog').style.width = Math.min(100, (el / curDur) * 100).toFixed(2) + '%';
+  };
+  setInterval(progress, 1000);
+
+  const render = () => {
+    const now = all[0] && !all[0].dur ? all[0] : null;      // le titre en cours n'a pas encore de durée
+    const past = all.filter((t) => t !== now);
+    const raw = now ? now.raw : '';
+    if (raw !== curRaw) {
+      const first = curRaw === null; curRaw = raw;
+      setNow(now, first);
+      curStart = now ? now.date : 0; curDur = 0;
+      if (now) {
+        showCover(coverOf(now));
+        itunes(now).then((h) => { if (curRaw !== now.raw) return; if (!now.cover && h.a) showCover(h.a); curDur = h.d; progress(); drawPrev(past); });
+      } else showCover('');
+    }
+    drawPrev(past);
+    paintBg(all);
+  };
+
+  const load = async () => {
+    try {
+      const r = await fetch(API, { cache: 'no-store' });
+      const j = await r.json();
+      if (Array.isArray(j.data)) all = j.data.map(parse).filter((t) => !junk(t)).sort((a, b) => b.date - a.date);
+    } catch (e) { /* on garde l'affichage précédent */ }
+    render();
+    // pochettes manquantes des titres récents, en tâche de fond (fond + « juste avant »)
+    all.slice(0, 24).filter((t) => !t.cover && !store[t.raw]).reduce((p, t) => p.then(() => itunes(t)).then(() => new Promise((res) => setTimeout(res, 300))), Promise.resolve()).then(() => { drawPrev(all.filter((t) => !(all[0] && !all[0].dur && t === all[0]))); paintBg(all); });
+  };
+
+  load(); setInterval(load, POLL);
+  let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { bgKey = ''; paintBg(all); }, 500); });
+  setTimeout(() => location.reload(), RELOAD);
+})();
+</script>
+</body>
+</html>
