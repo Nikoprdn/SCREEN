@@ -15,9 +15,14 @@
     2. la playlist Monte-Carlo ; 3. la playlist Night Mood ; 4. la playlist 100 % Mix DJ.
   Fond : la couleur de la radio en aplat, avec le mur de ses pochettes (d'après la boucle vidéo).
   Titres : API Infomaniak (metadata-all-cover) de chaque flux, relue toutes les 15 s.
-  Pochettes : uniquement celles qu'envoie Infomaniak ; à défaut, le sigle de la radio (jamais de pochette cherchée ailleurs).
+  Pochettes : celles qu'envoie Infomaniak (environ un titre sur trois sur Monte-Carlo, un sur huit sur Night Mood).
+  Pour les autres titres : iTunes, mais seulement quand l'artiste ET le titre correspondent exactement
+  (ni compilation, ni remix ou live à la place de l'original) ; sinon le sigle de la radio.
+  Pour s'en tenir à Infomaniak seul : ajouter ?pochettes=infomaniak à l'adresse.
   100 % Mix DJ : Infomaniak n'envoie pas de pochette, la page prend le visuel de l'émission (podcasts Ausha,
-  lus dans app-podcasts.json publié par le site), reconnu par le nom de l'émission ou du DJ ; à défaut, le sigle jaune.
+  lus dans app-podcasts.json publié par le site), reconnu par le nom de l'émission ou du DJ, et son fond rouge
+  est passé au jaune de la charte (#F59C00) ; émission sans visuel : le sigle jaune.
+  Titre ou artiste trop long sur la vue des trois radios : le texte défile.
   Barre de progression, toujours affichée : durée réelle de diffusion du titre quand l'écran l'a déjà vu passer ;
   sinon durée du titre sur iTunes ; sinon durée moyenne des derniers titres de la radio.
 
@@ -78,8 +83,17 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
 .colm .cover{width:min(22vw,40vh);margin:4.6vh 0 4vh}
 .colm .swap{width:100%}
 .colm .kick{justify-content:center;font-size:.95vw}
-.colm .tt{font-size:2.6vw;margin-top:1.6vh;-webkit-line-clamp:2}
-.colm .ar{font-size:1.5vw;margin-top:1vh}
+.colm .tt{font-size:2.6vw;margin-top:1.4vh;height:1.3em;line-height:1.3}
+.colm .ar{font-size:1.5vw;margin-top:.6vh;height:1.35em;line-height:1.35}
+/* texte sur une seule ligne ; s'il est trop long, il défile (aller-retour) */
+.mq{display:block;overflow:hidden;white-space:nowrap;text-overflow:clip}
+.mq>span{display:inline-block;will-change:transform}
+.mq.run{text-align:left;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 4%,#000 96%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 4%,#000 96%,transparent 100%)}
+.mq.run>span{animation:mq var(--md,12s) ease-in-out infinite}
+@keyframes mq{0%,14%{transform:translateX(0)}50%,64%{transform:translateX(var(--mx,0))}100%{transform:translateX(0)}}
+/* 100 % Mix DJ : le rouge du gabarit des visuels (226,3,47) devient le jaune de la charte (#F59C00).
+   Le filtre ne touche que le rouge (m1 : rouge franc et ses bords, m2 : rouge sombre des ombres, m3 : on écarte les violets) ; la peau reste intacte. */
+.djy{filter:url(#dj-jaune)}
 .colm .bar{width:50%;margin-top:2.6vh;background:rgba(55,51,62,.16)}
 .colm{color:#37333E}
 .colm .logo{filter:none}
@@ -103,7 +117,7 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
 .focus .now{grid-area:now;min-width:0}
 .focus .kick{font-size:1.1vw}
 .focus .tt{font-size:3.9vw;margin-top:2.4vh;-webkit-line-clamp:3}
-.focus .ar{font-size:2.1vw;margin-top:1.6vh}
+.focus .ar{font-size:2.1vw;margin-top:1.4vh;height:1.4em;line-height:1.4}
 .focus .bar{margin-top:4vh;max-width:26vw}
 .list{grid-area:list;align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-width:0;padding:0;text-shadow:0 .2vh 1.6vh var(--cd)}
 .list h3{font-size:1vw;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.8);padding-bottom:1.4vh;border-bottom:1px solid rgba(255,255,255,.55)}
@@ -120,6 +134,18 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="dj-jaune" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1.084 0 0 0 0  0.686 0.314 0 0 0  -0.211 0.211 1 0 0  0 0 0 1 0" result="jaune"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  8 -16 8 0 -2.4" result="m1"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  6 -18 0 0 -0.3" result="m2"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -10 0 10 0 0" result="m3"/>
+    <feComposite in="m1" in2="m2" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="m12"/>
+    <feComposite in="m12" in2="m3" operator="arithmetic" k1="0" k2="1" k3="-1" k4="0" result="masque"/>
+    <feComposite in="jaune" in2="masque" operator="in" result="recolore"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="recolore"/></feMerge>
+  </filter>
+</svg>
 <div id="walls" aria-hidden="true"></div>
 <main id="views"></main>
 
@@ -133,6 +159,7 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
   var clamp = function (v, a, b, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.min(b, Math.max(a, v)); };
   var T_ALL = clamp(P.get('trois'), 8, 3600, 30);       // secondes sur les trois radios
   var T_ONE = clamp(P.get('playlist'), 8, 3600, 15);    // secondes sur chaque playlist
+  var ITUNES = (P.get('pochettes') || '').toLowerCase() !== 'infomaniak';   // pochettes manquantes : iTunes en correspondance exacte
   var POLL = 15000;                                   // relecture de l'antenne
   var RELOAD = 6 * 3600 * 1000;                       // rechargement complet, par précaution
 
@@ -158,25 +185,46 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
 
   // ---------- mémoire locale : pochettes iTunes et durées réelles de diffusion ----------
   var keep = function (name, max) { var o = {}; try { o = JSON.parse(localStorage.getItem(name) || '{}'); } catch (e) {} return { o: o, save: function () { try { var k = Object.keys(o); if (k.length > max) k.slice(0, k.length - max).forEach(function (x) { delete o[x]; }); localStorage.setItem(name, JSON.stringify(o)); } catch (e) {} } }; };
-  var COV = keep('rm-ecran', 500), DUR = keep('rm-durees', 3000), ITD = keep('rm-itunes-durees', 1500);
+  var COV = keep('rm-pochettes-2', 800), DUR = keep('rm-durees', 3000), ITD = keep('rm-itunes-durees-2', 1500);
   var learn = function (s) { var ch = false; s.all.forEach(function (t) { if (t.dur >= 60 && t.dur <= 7200 && DUR.o[t.raw] !== t.dur) { delete DUR.o[t.raw]; DUR.o[t.raw] = t.dur; ch = true; } }); if (ch) DUR.save(); };
-  var pending = {}, chain = Promise.resolve();
+  // pochette manquante : iTunes, seulement si l'artiste ET le titre correspondent exactement
+  var norm = function (x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]/g, ''); };
+  var bare = function (x) { return String(x || '').replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/\s+(feat|ft|featuring)\.?\s.*$/i, ' '); };
+  var SPLIT = /\s+(?:x|feat\.?|ft\.?|&|vs\.?)\s+|,\s*/i;
+  var artists = function (a) { return String(a || '').split(SPLIT).map(norm).filter(function (x) { return x.length >= 2; }); };
+  var special = function (x) { var m = String(x || '').match(/\(.*?\)|\[.*?\]/g); return /remix|\bmix\b|live|acoust|instrumental|karaoke|sped|slowed|cover/i.test(m ? m.join(' ') : ''); };
+  var pick = function (list, t) {
+    var tt = norm(bare(t.title)), A = artists(t.artist), sp = special(t.title), best = null, bs = 0;
+    (list || []).forEach(function (r) {
+      var tn = norm(bare(r.trackName)), ra = norm(r.artistName);
+      var tOK = tn && tt && (tn === tt || (Math.min(tn.length, tt.length) >= 5 && (tn.indexOf(tt) === 0 || tt.indexOf(tn) === 0)));
+      var aOK = A.some(function (a) { return ra.indexOf(a) >= 0 || a.indexOf(ra) >= 0; });
+      if (!tOK || !aOK || !r.artworkUrl100) return;
+      if (special(r.trackName) !== sp) return;                                    // un remix ou un live n'a pas la pochette de l'original
+      if (r.collectionArtistName && norm(r.collectionArtistName) !== ra) return;  // compilation : ce n'est pas la bonne pochette
+      var sc = 1 + (tn === tt ? 1 : 0) + (norm(r.collectionName).indexOf(tt) >= 0 ? 1 : 0);
+      if (sc > bs) { bs = sc; best = r; }
+    });
+    return best;
+  };
+  var pending = {}, chain = Promise.resolve(), itStop = 0;
   var itunes = function (t) {
     if (COV.o[t.raw] !== undefined) return Promise.resolve(COV.o[t.raw]);
     if (pending[t.raw]) return pending[t.raw];
-    var q = encodeURIComponent((t.artist.split(/ x | feat\. | & | vs |, /i)[0] + ' ' + t.title).replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/\s+/g, ' ').trim());
+    if (!ITUNES || Date.now() < itStop || !t.artist) return Promise.resolve('');
+    var q = encodeURIComponent((t.artist.split(SPLIT)[0] + ' ' + bare(t.title)).replace(/\s+/g, ' ').trim());
     var p = chain = chain.then(function () {
-      return fetch('https://itunes.apple.com/search?media=music&entity=song&limit=1&country=fr&term=' + q).then(function (r) { return r.json(); })
-        .then(function (j) { var h = j.results && j.results[0]; COV.o[t.raw] = h && h.artworkUrl100 ? h.artworkUrl100.replace('100x100', '1000x1000') : ''; COV.save(); if (h && h.trackTimeMillis) { ITD.o[t.raw] = Math.round(h.trackTimeMillis / 1000); ITD.save(); } return COV.o[t.raw]; })
-        .catch(function () { return ''; })
-        .then(function (v) { delete pending[t.raw]; return new Promise(function (res) { setTimeout(function () { res(v); }, 350); }); });
+      if (Date.now() < itStop) return '';
+      return fetch('https://itunes.apple.com/search?media=music&entity=song&limit=8&country=fr&term=' + q).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (j) { var h = pick(j.results, t); COV.o[t.raw] = h ? h.artworkUrl100.replace('100x100', '1000x1000') : ''; COV.save(); if (h && h.trackTimeMillis) { ITD.o[t.raw] = Math.round(h.trackTimeMillis / 1000); ITD.save(); } return COV.o[t.raw]; })
+        .catch(function () { itStop = Date.now() + 5 * 60000; return ''; })   // iTunes refuse ou ne répond pas : on attend 5 minutes
+        .then(function (v) { delete pending[t.raw]; return new Promise(function (res) { setTimeout(function () { res(v); }, 1200); }); });
     });
     pending[t.raw] = p; return p;
   };
   var BAD = {};
   // 100 % Mix DJ : visuels des émissions (podcasts Ausha), publiés par le site
   var DJ = [];   // [{ n: nom normalisé, sub: DJ normalisé, imgs: [adresses] }]
-  var norm = function (x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''); };
   var djCover = function (t) {
     var a = norm(t.title), b = norm(t.artist), hit = null;
     if (!a && !b) return '';
@@ -188,23 +236,25 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     for (var i = 0; i < hit.imgs.length; i++) if (!BAD[hit.imgs[i]]) return hit.imgs[i];
     return '';
   };
-  // pochette d'un titre : celle d'Infomaniak, et rien d'autre (sauf 100 % Mix DJ : le visuel de l'émission)
-  var coverOf = function (s, t) { return !t ? '' : (t.cover && !BAD[t.cover] ? t.cover : '') || (s.r.dj ? djCover(t) : ''); };
+  // pochette d'un titre : celle d'Infomaniak ; sinon celle d'iTunes vérifiée (100 % Mix DJ : le visuel de l'émission)
+  var coverOf = function (s, t) { return !t ? '' : (t.cover && !BAD[t.cover] ? t.cover : '') || (s.r.dj ? djCover(t) : (COV.o[t.raw] && !BAD[COV.o[t.raw]] ? COV.o[t.raw] : '')); };
+  var djy = function (s, src) { return s.r.dj && src && src !== s.r.sig ? 'djy' : ''; };
 
   // ---------- construction : les bandes du fond, la vue « trois radios », une vue par playlist ----------
   var walls = document.getElementById('walls'), views = document.getElementById('views');
-  var nowBlock = '<div class="swap"><p class="kick"><span class="dot"></span><span class="kl"></span></p><h2 class="tt"></h2><p class="ar"></p></div><div class="bar off"><i></i></div>';
+  var nowBlock = '<div class="swap"><p class="kick"><span class="dot"></span><span class="kl"></span></p><h2 class="tt"><span></span></h2><p class="ar"><span></span></p></div><div class="bar off"><i></i></div>';
+  var nowBlockMq = nowBlock.replace('class="tt"', 'class="tt mq"').replace('class="ar"', 'class="ar mq"');
   var vAll = document.createElement('section'); vAll.className = 'view'; vAll.id = 'v-all'; views.appendChild(vAll);
   var S = RADIOS.map(function (r) {
     var vars = '--c:' + r.c + ';--cd:' + r.cd + ';--ct:' + r.ct;
     var strip = document.createElement('div'); strip.className = 'strip'; strip.style.cssText = vars; strip.innerHTML = '<div class="wall"></div>'; walls.appendChild(strip);
     var col = document.createElement('article'); col.className = 'colm'; col.dataset.r = r.key; col.style.cssText = vars;
-    col.innerHTML = '<img class="logo part" src="' + r.logo + '" alt="Radio Monaco ' + esc(r.name) + '"><div class="cover part"></div><div class="part" style="width:100%;display:flex;flex-direction:column;align-items:center">' + nowBlock + '</div>';
+    col.innerHTML = '<img class="logo part" src="' + r.logo + '" alt="Radio Monaco ' + esc(r.name) + '"><div class="cover part"></div><div class="part" style="width:100%;display:flex;flex-direction:column;align-items:center">' + nowBlockMq + '</div>';
     vAll.appendChild(col);
     var f = document.createElement('section'); f.className = 'view focus'; f.dataset.r = r.key; f.style.cssText = vars;
     f.innerHTML = '<img class="logo part" src="' + r.logo + '" alt="Radio Monaco ' + esc(r.name) + '">' +
       '<div class="clock part"><span class="clk"></span><span class="dte"></span></div>' +
-      '<div class="cover part"></div><div class="now part">' + nowBlock + '</div>' +
+      '<div class="cover part"></div><div class="now part">' + nowBlock.replace('class="ar"', 'class="ar mq"') + '</div>' +
       '<div class="list part"><h3>Déjà diffusés</h3><ol></ol></div>';
     views.appendChild(f);
     return { r: r, strip: strip, wall: strip.firstChild, focus: f, all: [], raw: null, start: 0, cover: '', set: null };
@@ -221,7 +271,7 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     probe.onload = function () {
       if (s.cover !== src) return;
       sel(s, '.cover').forEach(function (box) {
-        var im = new Image(); im.alt = ''; im.src = src; box.appendChild(im);
+        var im = new Image(); im.alt = ''; im.className = djy(s, src); im.src = src; box.appendChild(im);
         requestAnimationFrame(function () { requestAnimationFrame(function () { im.classList.add('on'); Array.prototype.slice.call(box.children).forEach(function (x) { if (x !== im) { x.classList.remove('on'); setTimeout(function () { if (x.parentNode) x.parentNode.removeChild(x); }, 1800); } }); }); });
       });
     };
@@ -235,14 +285,14 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
   // ---------- mur de pochettes de la radio ----------
   var N = 9;   // 9 colonnes : chaque bande d'un tiers d'écran montre exactement 3 pochettes entières
   var paintWall = function (s) {
-    var C = []; s.all.forEach(function (t) { var c = t.cover || ''; if (c && !BAD[c] && C.indexOf(c) < 0) C.push(c); });
+    var C = []; s.all.forEach(function (t) { var c = t.cover || (s.r.dj ? '' : COV.o[t.raw]) || ''; if (c && !BAD[c] && C.indexOf(c) < 0) C.push(c); });
     if (s.r.dj) DJ.forEach(function (d) { d.imgs.slice(0, 3).forEach(function (c) { if (!BAD[c] && C.indexOf(c) < 0) C.push(c); }); });
     if (C.length < 6) return;
     var box = s.wall;
     if (!s.set) {
       s.set = {}; C.forEach(function (c) { s.set[c] = 1; });
       var cell = innerWidth / N, need = Math.ceil((innerHeight + 200) / cell) + 1, per = Math.max(1, Math.ceil(C.length / N)), h = '';
-      for (var c = 0; c < N; c++) { var len = Math.max(per, need), set = []; for (var j = 0; j < len; j++) set.push(C[(c * per + j) % C.length]); var t = 220 + (c % 3) * 60; h += '<div class="mcol" style="--t:' + t + 's;--ph:-' + (((c * 0.37) % 1) * t).toFixed(1) + 's">' + set.concat(set).map(function (x) { return '<img src="' + esc(x) + '" alt="" decoding="async">'; }).join('') + '</div>'; }
+      for (var c = 0; c < N; c++) { var len = Math.max(per, need), set = []; for (var j = 0; j < len; j++) set.push(C[(c * per + j) % C.length]); var t = 220 + (c % 3) * 60; h += '<div class="mcol" style="--t:' + t + 's;--ph:-' + (((c * 0.37) % 1) * t).toFixed(1) + 's">' + set.concat(set).map(function (x) { return '<img class="' + (s.r.dj ? 'djy' : '') + '" src="' + esc(x) + '" alt="" decoding="async">'; }).join('') + '</div>'; }
       box.innerHTML = h;
       Array.prototype.slice.call(box.querySelectorAll('img')).forEach(function (i, j) { var on = function () { setTimeout(function () { i.classList.add('in'); }, 40 * (j % 25)); }; if (i.complete && i.naturalWidth) on(); else i.addEventListener('load', on, { once: true }); });
       return;
@@ -254,12 +304,28 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     });
   };
 
+  // ---------- texte trop long : il défile ----------
+  var fit = function () {
+    all$('.mq').forEach(function (el) {
+      var sp = el.firstChild; if (!sp || !sp.style) return;
+      el.classList.remove('run'); sp.style.padding = '';
+      var w = el.clientWidth; if (!w || sp.offsetWidth - w <= 2) return;
+      sp.style.padding = '0 ' + Math.round(w * 0.05) + 'px';                    // le texte démarre après le fondu du bord
+      var d = sp.offsetWidth - w, T = d / (innerWidth * 0.04);                  // vitesse : 4 % de la largeur d'écran par seconde
+      el.style.setProperty('--mx', -d + 'px'); el.style.setProperty('--md', Math.max(8, T / 0.36).toFixed(1) + 's');
+      el.classList.add('run');
+    });
+  };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  var fz = 0; addEventListener('resize', function () { clearTimeout(fz); fz = setTimeout(fit, 400); });
+
   // ---------- titre en cours, playlist, progression ----------
   var setNow = function (s, t, instant) {
     var apply = function () {
       sel(s, '.kl').forEach(function (x) { x.textContent = 'En direct – ' + s.r.name; });
-      sel(s, '.tt').forEach(function (x) { x.textContent = t ? t.title : s.r.idle; });
-      sel(s, '.ar').forEach(function (x) { x.textContent = t ? t.artist : 'Radio Monaco'; });
+      sel(s, '.tt>span').forEach(function (x) { x.textContent = t ? t.title : s.r.idle; });
+      sel(s, '.ar>span').forEach(function (x) { x.textContent = t ? t.artist : 'Radio Monaco'; });
+      fit();
       sel(s, '.swap').forEach(function (x) { x.classList.remove('out'); });
     };
     if (instant) { apply(); return; }
@@ -267,7 +333,7 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
   };
   var drawList = function (s) {
     var now = nowOf(s), L = s.all.filter(function (t) { return t !== now; }).slice(0, 5);
-    s.focus.querySelector('.list ol').innerHTML = L.map(function (t) { return '<li><time>' + hhmm(t.date) + '</time><img src="' + esc(coverOf(s, t) || s.r.sig) + '" data-raw="' + esc(t.raw) + '" alt=""><div><b>' + esc(t.title) + '</b><span>' + esc(t.artist) + '</span></div></li>'; }).join('');
+    s.focus.querySelector('.list ol').innerHTML = L.map(function (t) { var c = coverOf(s, t); return '<li><time>' + hhmm(t.date) + '</time><img class="' + djy(s, c) + '" src="' + esc(c || s.r.sig) + '" data-raw="' + esc(t.raw) + '" alt=""><div><b>' + esc(t.title) + '</b><span>' + esc(t.artist) + '</span></div></li>'; }).join('');
   };
   var skew = 0;
   // durée du titre en cours : réelle si l'écran l'a déjà vu passer, sinon iTunes, sinon la durée médiane de la radio
@@ -287,7 +353,7 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     if (raw !== s.raw) {
       var first = s.raw === null; s.raw = raw; setNow(s, now, first); s.start = now ? now.date : 0;
       showCover(s, coverOf(s, now), now);
-      if (now && !s.r.dj && !DUR.o[now.raw] && COV.o[now.raw] === undefined) itunes(now).then(progress);   // iTunes : uniquement pour estimer la durée
+      if (now && !s.r.dj && COV.o[now.raw] === undefined && (!now.cover || !DUR.o[now.raw])) itunes(now).then(function () { if (s.raw === now.raw) showCover(s, coverOf(s, now), now); drawList(s); progress(); });
     }
     drawList(s); paintWall(s); progress();
   };
@@ -299,6 +365,8 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
       .catch(function () { /* on garde l'affichage précédent */ })
       .then(function () {
         render(s);
+        // pochettes manquantes de la playlist affichée
+        if (!s.r.dj) s.all.slice(0, 7).filter(function (t) { return !t.cover && COV.o[t.raw] === undefined; }).forEach(function (t) { itunes(t).then(function (a) { if (a) { drawList(s); paintWall(s); } }); });
       });
   };
   // pochette qui ne se charge pas dans la playlist ou dans le mur
