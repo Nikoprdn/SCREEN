@@ -10,15 +10,17 @@
   Écran d'affichage « En ce moment à l'antenne » — Radio Monaco.
   Page autonome : rm-site/public/ecran/index.html → https://nikoprdn.github.io/RM-test/ecran/
 
-  L'écran enchaîne quatre vues, 30 secondes chacune :
+  L'écran enchaîne quatre vues : 30 secondes sur les trois radios, puis 15 secondes par playlist :
     1. les trois radios ensemble, sur fond clair teinté à la couleur de chaque radio ;
     2. la playlist Monte-Carlo ; 3. la playlist Night Mood ; 4. la playlist 100 % Mix DJ.
   Fond : la couleur de la radio en aplat, avec le mur de ses pochettes (d'après la boucle vidéo).
   Titres : API Infomaniak (metadata-all-cover) de chaque flux, relue toutes les 15 s.
-  Pochettes manquantes : iTunes ; à défaut, le sigle de la radio. 100 % Mix DJ : toujours le sigle.
-  Barre de progression : durée réelle de diffusion du titre, apprise au fil des passages.
+  Pochettes manquantes : iTunes ; à défaut, le sigle de la radio. 100 % Mix DJ : les pochettes de la radio
+  (visuels des DJ avec le sigle), sans recherche iTunes ; à défaut, le sigle jaune.
+  Barre de progression, toujours affichée : durée réelle de diffusion du titre quand l'écran l'a déjà vu passer ;
+  sinon durée du titre sur iTunes ; sinon durée moyenne des derniers titres de la radio.
 
-  Réglages dans l'adresse : ?rotation=30 (secondes par vue).
+  Réglages dans l'adresse : ?trois=30 (secondes sur les trois radios) et ?playlist=15 (secondes par playlist).
   Au clavier ou à la télécommande : flèches gauche / droite pour changer de vue.
 -->
 <style>
@@ -33,8 +35,8 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
 /* ---------- fond : trois bandes, une par radio ; en vue « playlist », la bande de la radio prend tout l'écran ---------- */
 #walls{position:fixed;top:0;left:0;right:0;bottom:0;display:flex}
 .strip{position:relative;flex:1 1 0;min-width:0;overflow:hidden;background:var(--c);transition:flex-grow 1.3s cubic-bezier(.7,0,.2,1)}
-.wall{position:absolute;top:0;left:0;width:100vw;height:100%;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.8vw;padding:0 .8vw}
-.mcol{display:flex;flex-direction:column;gap:.8vw;height:max-content;animation:up var(--t,240s) linear var(--ph,0s) infinite;will-change:transform}
+.wall{position:absolute;top:0;left:0;width:100vw;height:100%;display:grid;grid-template-columns:repeat(9,minmax(0,1fr))}
+.mcol{display:flex;flex-direction:column;gap:.8vw;padding:0 .4vw .8vw;height:max-content;animation:up var(--t,240s) linear var(--ph,0s) infinite;will-change:transform}
 .mcol:nth-child(even){animation-direction:reverse}
 .mcol img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.8vw;opacity:0;transition:opacity 2.2s ease}
 .mcol img.in{opacity:1}
@@ -126,14 +128,15 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
   // ---------- réglages ----------
   var P = new URLSearchParams(location.search);
   var clamp = function (v, a, b, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.min(b, Math.max(a, v)); };
-  var ROT = clamp(P.get('rotation'), 8, 3600, 30);   // secondes par vue
+  var T_ALL = clamp(P.get('trois'), 8, 3600, 30);       // secondes sur les trois radios
+  var T_ONE = clamp(P.get('playlist'), 8, 3600, 15);    // secondes sur chaque playlist
   var POLL = 15000;                                   // relecture de l'antenne
   var RELOAD = 6 * 3600 * 1000;                       // rechargement complet, par précaution
 
   var RADIOS = [
     { key: 'montecarlo', id: 'radiomonaco', name: 'Monte-Carlo',  c: '#E4032E', cd: '#6b0015', ct: '#E4032E', logo: BRAND.logo_mc, sig: BRAND.sig_mc, idle: 'The Sound of Monte-Carlo' },
     { key: 'nightmood',  id: 'nightmood',   name: 'Night Mood',   c: '#8A5AA1', cd: '#3c2549', ct: '#8A5AA1', logo: BRAND.logo_nm, sig: BRAND.sig_nm, idle: 'La playlist Night Mood' },
-    { key: 'mixdj',      id: 'mixdj',       name: '100 % Mix DJ', c: '#F59C00', cd: '#8a5200', ct: '#D98700', logo: BRAND.logo_dj, sig: BRAND.sig_dj, idle: '100 % Mix DJ', sigOnly: true }
+    { key: 'mixdj',      id: 'mixdj',       name: '100 % Mix DJ', c: '#F59C00', cd: '#8a5200', ct: '#D98700', logo: BRAND.logo_dj, sig: BRAND.sig_dj, idle: '100 % Mix DJ', noItunes: true }
   ];
 
   // ---------- mise en forme : « DUA LIPA x X - TITRE » → artiste / titre, sans tout en capitales ----------
@@ -152,8 +155,8 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
 
   // ---------- mémoire locale : pochettes iTunes et durées réelles de diffusion ----------
   var keep = function (name, max) { var o = {}; try { o = JSON.parse(localStorage.getItem(name) || '{}'); } catch (e) {} return { o: o, save: function () { try { var k = Object.keys(o); if (k.length > max) k.slice(0, k.length - max).forEach(function (x) { delete o[x]; }); localStorage.setItem(name, JSON.stringify(o)); } catch (e) {} } }; };
-  var COV = keep('rm-ecran', 500), DUR = keep('rm-durees', 3000);
-  var learn = function (s) { var ch = false; s.all.forEach(function (t) { if (t.dur >= 60 && t.dur <= 900 && DUR.o[t.raw] !== t.dur) { delete DUR.o[t.raw]; DUR.o[t.raw] = t.dur; ch = true; } }); if (ch) DUR.save(); };
+  var COV = keep('rm-ecran', 500), DUR = keep('rm-durees', 3000), ITD = keep('rm-itunes-durees', 1500);
+  var learn = function (s) { var ch = false; s.all.forEach(function (t) { if (t.dur >= 60 && t.dur <= 7200 && DUR.o[t.raw] !== t.dur) { delete DUR.o[t.raw]; DUR.o[t.raw] = t.dur; ch = true; } }); if (ch) DUR.save(); };
   var pending = {}, chain = Promise.resolve();
   var itunes = function (t) {
     if (COV.o[t.raw] !== undefined) return Promise.resolve(COV.o[t.raw]);
@@ -161,15 +164,15 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     var q = encodeURIComponent((t.artist.split(/ x | feat\. | & | vs |, /i)[0] + ' ' + t.title).replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/\s+/g, ' ').trim());
     var p = chain = chain.then(function () {
       return fetch('https://itunes.apple.com/search?media=music&entity=song&limit=1&country=fr&term=' + q).then(function (r) { return r.json(); })
-        .then(function (j) { var h = j.results && j.results[0]; COV.o[t.raw] = h && h.artworkUrl100 ? h.artworkUrl100.replace('100x100', '1000x1000') : ''; COV.save(); return COV.o[t.raw]; })
+        .then(function (j) { var h = j.results && j.results[0]; COV.o[t.raw] = h && h.artworkUrl100 ? h.artworkUrl100.replace('100x100', '1000x1000') : ''; COV.save(); if (h && h.trackTimeMillis) { ITD.o[t.raw] = Math.round(h.trackTimeMillis / 1000); ITD.save(); } return COV.o[t.raw]; })
         .catch(function () { return ''; })
         .then(function (v) { delete pending[t.raw]; return new Promise(function (res) { setTimeout(function () { res(v); }, 350); }); });
     });
     pending[t.raw] = p; return p;
   };
   var BAD = {};
-  var coverOf = function (s, t) { return (s.r.sigOnly || !t) ? '' : (t.cover && !BAD[t.cover] ? t.cover : '') || COV.o[t.raw] || ''; };
-  var needs = function (s, t) { return !s.r.sigOnly && (!t.cover || BAD[t.cover]) && COV.o[t.raw] === undefined; };
+  var coverOf = function (s, t) { return !t ? '' : (t.cover && !BAD[t.cover] ? t.cover : '') || (s.r.noItunes ? '' : COV.o[t.raw]) || ''; };
+  var needs = function (s, t) { return !s.r.noItunes && (!t.cover || BAD[t.cover]) && COV.o[t.raw] === undefined; };
 
   // ---------- construction : les bandes du fond, la vue « trois radios », une vue par playlist ----------
   var walls = document.getElementById('walls'), views = document.getElementById('views');
@@ -213,7 +216,7 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
   };
 
   // ---------- mur de pochettes de la radio ----------
-  var N = 8;
+  var N = 9;   // 9 colonnes : chaque bande d'un tiers d'écran montre exactement 3 pochettes entières
   var paintWall = function (s) {
     var C = []; s.all.forEach(function (t) { var c = t.cover || COV.o[t.raw] || ''; if (c && !BAD[c] && C.indexOf(c) < 0) C.push(c); });
     if (C.length < 6) return;
@@ -249,10 +252,14 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     s.focus.querySelector('.list ol').innerHTML = L.map(function (t) { return '<li><time>' + hhmm(t.date) + '</time><img src="' + esc(coverOf(s, t) || s.r.sig) + '" data-raw="' + esc(t.raw) + '" alt=""><div><b>' + esc(t.title) + '</b><span>' + esc(t.artist) + '</span></div></li>'; }).join('');
   };
   var skew = 0;
+  // durée du titre en cours : réelle si l'écran l'a déjà vu passer, sinon iTunes, sinon la durée médiane de la radio
+  var median = function (s) { var d = s.all.map(function (t) { return t.dur; }).filter(function (x) { return x >= 60; }).sort(function (a, b) { return a - b; }); return d.length ? d[Math.floor(d.length / 2)] : 210; };
+  var durOf = function (s) { return DUR.o[s.raw] ? { d: DUR.o[s.raw], sure: true } : { d: ITD.o[s.raw] || median(s), sure: false }; };
   var progress = function () {
     S.forEach(function (s) {
-      var dur = s.raw ? DUR.o[s.raw] || 0 : 0, el = (Date.now() + skew) / 1000 - s.start, off = !dur || el < 0 || el > dur + 20;
-      sel(s, '.bar').forEach(function (b) { b.classList.toggle('off', off); if (!off) b.firstChild.style.width = Math.min(100, (el / dur) * 100).toFixed(2) + '%'; });
+      var off = !s.raw, w = 0;
+      if (!off) { var x = durOf(s), el = Math.max(0, (Date.now() + skew) / 1000 - s.start); w = Math.min(x.sure ? 100 : 96, (el / x.d) * 100); } // durée estimée : la barre ne se remplit jamais tout à fait
+      sel(s, '.bar').forEach(function (b) { b.classList.toggle('off', off); if (!off) b.firstChild.style.width = w.toFixed(2) + '%'; });
     });
   };
   setInterval(progress, 1000);
@@ -262,7 +269,7 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     if (raw !== s.raw) {
       var first = s.raw === null; s.raw = raw; setNow(s, now, first); s.start = now ? now.date : 0;
       showCover(s, coverOf(s, now), now);
-      if (now && needs(s, now)) itunes(now).then(function (a) { if (s.raw === now.raw && a) showCover(s, a, now); drawList(s); });
+      if (now && !s.r.noItunes && (needs(s, now) || (!DUR.o[now.raw] && COV.o[now.raw] === undefined))) itunes(now).then(function () { if (s.raw === now.raw) showCover(s, coverOf(s, now), now); drawList(s); progress(); });
     }
     drawList(s); paintWall(s); progress();
   };
@@ -309,11 +316,12 @@ body.light .strip+.strip{box-shadow:inset 1px 0 0 rgba(55,51,62,.14)}
     }).catch(function () { a.el.classList.remove('show'); b.el.classList.add('show'); setStrips(b.k); }).then(function () { busy = false; });
   };
   var next = function () { go((cur + 1) % VIEWS.length); };
-  var rot = setInterval(next, ROT * 1000);
+  var rot = 0;
+  var arm = function () { clearTimeout(rot); rot = setTimeout(function () { next(); arm(); }, (VIEWS[cur].k < 0 ? T_ALL : T_ONE) * 1000); };
+  arm();
   addEventListener('keydown', function (e) {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    clearInterval(rot); rot = setInterval(next, ROT * 1000);
-    go((cur + (e.key === 'ArrowRight' ? 1 : VIEWS.length - 1)) % VIEWS.length);
+    go((cur + (e.key === 'ArrowRight' ? 1 : VIEWS.length - 1)) % VIEWS.length); arm();
   });
   setTimeout(function () { location.reload(); }, RELOAD);
 })();
