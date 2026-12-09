@@ -123,9 +123,9 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
   const RELOAD = 6 * 3600 * 1000;                        // rechargement complet, par précaution
 
   const RADIOS = [
-    { key: 'montecarlo', id: 'radiomonaco', name: 'Monte-Carlo',  c: '#E4032E', ct: '#E4032E', theme: '', to: .3, logo: BRAND.logo_mc, sig: BRAND.sig_mc, idle: ['The Sound of', 'Monte-Carlo.'] },
+    { key: 'montecarlo', id: 'radiomonaco', name: 'Monte-Carlo',  c: '#E4032E', ct: '#E4032E', theme: '', to: .85, veil: '251,231,234', logo: BRAND.logo_mc, sig: BRAND.sig_mc, idle: ['The Sound of', 'Monte-Carlo.'] },
     { key: 'nightmood',  id: 'nightmood',   name: 'Night Mood',   c: '#8A5AA1', ct: '#c49be0', theme: 'dark', logo: BRAND.logo_nm_w, sig: BRAND.sig_nm, idle: ['La playlist', 'Night Mood.'] },
-    { key: 'mixdj',      id: 'mixdj',       name: '100 % Mix DJ', c: '#F59C00', ct: '#D98700', theme: '',     logo: BRAND.logo_dj,   sig: BRAND.sig_dj, idle: ['100 %', 'Mix DJ.'] }
+    { key: 'mixdj',      id: 'mixdj',       name: '100 % Mix DJ', c: '#F59C00', ct: '#D98700', theme: '', to: .85, veil: '252,240,219', sigOnly: true, logo: BRAND.logo_dj, sig: BRAND.sig_dj, idle: ['100 %', 'Mix DJ.'] }
   ];
   const only = (P.get('radio') || '').toLowerCase();
   const LIST = RADIOS.some((r) => r.key === only) ? RADIOS.filter((r) => r.key === only) : RADIOS;
@@ -134,7 +134,7 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const nice1 = (s) => { s = (s || '').replace(/\s+/g, ' ').trim(); const l = s.replace(/[^A-Za-zÀ-ÿ]/g, ''); const up = l.replace(/[^A-ZÀ-Þ]/g, '').length; if (l.length && up / l.length > 0.6) s = s.toLowerCase().replace(/(^|[\s(\-&/"«])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase()); return s.replace(/ (Feat|Ft)\.? /gi, ' feat. ').replace(/ X /g, ' x ').replace(/ Vs\.? /gi, ' vs '); };
   const nice = (x) => { const k = (x || '').indexOf(' ('); return k > 0 ? nice1(x.slice(0, k)) + ' ' + nice1(x.slice(k + 1)) : nice1(x); };
-  const parse = (x) => { const raw = x.title || ''; const i = raw.indexOf(' - '); const artist = i > 0 ? raw.slice(0, i) : ''; const title = i > 0 ? raw.slice(i + 3) : raw; return { date: x.date, dur: x.duration || 0, raw, cover: x.cover || '', artist: nice(artist), title: nice(title) }; };
+  const parse = (x) => { const raw = x.title || ''; const i = raw.indexOf(' - '); const artist = i > 0 ? raw.slice(0, i) : ''; const title = i > 0 ? raw.slice(i + 3) : raw; return { date: x.date, dur: x.duration || 0, raw, cover: (x.cover || '').replace(/^http:\/\//i, 'https://'), artist: nice(artist), title: nice(title) }; };
   const junk = (t) => !t.title || /^radio monaco$/i.test(t.title) || /^radio monaco$/i.test(t.artist) || (t.dur && t.dur < 45 && !t.artist);
   const nowOf = (s) => (s.all[0] && !s.all[0].dur ? s.all[0] : null); // le titre en cours n'a pas encore de durée
 
@@ -169,19 +169,21 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
       .then((v) => new Promise((res) => setTimeout(() => res(v), 350))));
     p.finally(() => pending.delete(t.raw)); pending.set(t.raw, p); return p;
   };
-  const coverOf = (t) => t.cover || COV.o[t.raw] || '';
+  const BAD = new Set(); // adresses de pochettes qui ne se chargent pas
+  const coverOf = (t) => (t.cover && !BAD.has(t.cover) ? t.cover : '') || COV.o[t.raw] || '';
+  const needs = (t) => (!t.cover || BAD.has(t.cover)) && COV.o[t.raw] === undefined;
 
   // ---------- une scène par radio ----------
   const S = LIST.map((r) => {
     const el = document.createElement('section');
     el.className = 'sc' + (r.theme ? ' ' + r.theme : '');
-    el.style.cssText = `--c:${r.c};--ct:${r.ct};--tint:${r.c}` + (r.to ? `;--to:${r.to}` : '');
+    el.style.cssText = `--c:${r.c};--ct:${r.ct};--tint:${r.c}` + (r.to ? `;--to:${r.to}` : '') + (r.veil ? `;--veil:${r.veil};--bg:rgb(${r.veil})` : '');
     el.innerHTML = `<div class="bg" aria-hidden="true"></div>
       <div class="lay">
         <img class="logo" alt="Radio Monaco ${esc(r.name)}" src="${r.logo}">
         <div class="clock"><span class="clk"></span><span class="dte"></span></div>
         <div class="cover"></div>
-        <section class="now" aria-live="polite"><div class="swap"><p class="kick"><span class="dot"></span><span class="kl"></span><i class="since"></i></p><h1 class="tt"></h1><p class="ar"></p></div><div class="bar" hidden><i></i></div></section>
+        <section class="now" aria-live="polite"><div class="swap"><p class="kick"><span class="dot"></span><span class="kl"></span></p><h1 class="tt"></h1><p class="ar"></p></div><div class="bar" hidden><i></i></div></section>
         <section class="prev" hidden><h2>Juste avant</h2><ol></ol></section>
       </div>`;
     document.body.appendChild(el);
@@ -192,18 +194,23 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
   tick(); setInterval(tick, 1000);
 
   // ---------- pochette (fondu enchaîné) ----------
-  const showCover = (s, src) => {
+  const showCover = (s, src, t) => {
     src = src || s.r.sig; if (src === s.cover) return; s.cover = src;
     const box = s.q('.cover'), im = new Image(); im.alt = '';
     im.onload = () => { box.appendChild(im); requestAnimationFrame(() => requestAnimationFrame(() => { im.classList.add('on'); [...box.children].forEach((x) => { if (x !== im) { x.classList.remove('on'); setTimeout(() => x.remove(), 1800); } }); })); };
-    im.onerror = () => { if (src !== s.r.sig) { s.cover = ''; showCover(s, ''); } };
+    im.onerror = () => {
+      if (src === s.r.sig) return; BAD.add(src); s.cover = '';
+      // pochette introuvable : on cherche sur iTunes, sinon le sigle de la radio
+      if (t && needs(t)) itunes(t).then((a) => { if (s.raw === t.raw) showCover(s, a || '', t); paintBg(s); drawPrev(s); });
+      else showCover(s, '', t);
+    };
     im.src = src;
   };
 
   // ---------- fond : mosaïque des pochettes de la radio ----------
   const paintBg = (s) => {
     const B = s.q('.bg'), C = [];
-    s.all.forEach((t) => { const c = coverOf(t); if (c && !C.includes(c)) C.push(c); });
+    s.all.forEach((t) => { const c = coverOf(t); if (c && !BAD.has(c) && !C.includes(c)) C.push(c); });
     const vw = innerWidth, n = C.length < 8 ? 0 : Math.max(4, Math.min(12, Math.round(vw / 210)));
     const k = n + ':' + vw + ':' + innerHeight;
     if (k !== s.bgKey) {
@@ -230,8 +237,8 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
     const box = s.q('.swap');
     const apply = () => {
       s.el.classList.toggle('idle', !t);
-      if (t) { s.q('.kl').textContent = 'En ce moment'; s.q('.since').textContent = 'depuis ' + hhmm(t.date); s.q('.tt').textContent = t.title; s.q('.ar').textContent = t.artist; }
-      else { s.q('.kl').textContent = 'En direct'; s.q('.since').textContent = ''; s.q('.tt').innerHTML = esc(s.r.idle[0]) + '<br>' + esc(s.r.idle[1]); s.q('.ar').textContent = 'Radio Monaco'; }
+      if (t) { s.q('.kl').textContent = 'En ce moment'; s.q('.tt').textContent = t.title; s.q('.ar').textContent = t.artist; }
+      else { s.q('.kl').textContent = 'En direct'; s.q('.tt').innerHTML = esc(s.r.idle[0]) + '<br>' + esc(s.r.idle[1]); s.q('.ar').textContent = 'Radio Monaco'; }
       box.classList.remove('out');
     };
     if (instant) { apply(); return; }
@@ -241,7 +248,7 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
   const drawPrev = (s) => {
     const now = nowOf(s), P3 = s.all.filter((t) => t !== now).slice(0, 3);
     s.q('.prev').hidden = !P3.length;
-    s.q('.prev ol').innerHTML = P3.map((t) => `<li><img src="${esc(coverOf(t) || s.r.sig)}" alt=""><div><time>${hhmm(t.date)}</time><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div></li>`).join('');
+    s.q('.prev ol').innerHTML = P3.map((t) => `<li><img src="${esc((!s.r.sigOnly && coverOf(t)) || s.r.sig)}" data-raw="${esc(t.raw)}" alt=""><div><time>${hhmm(t.date)}</time><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div></li>`).join('');
   };
 
   // ---------- barre de progression ----------
@@ -264,7 +271,8 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
       const first = s.raw === null; s.raw = raw;
       setNow(s, now, first);
       s.start = now ? now.date : 0;
-      if (now) { showCover(s, coverOf(now)); if (!now.cover) itunes(now).then((a) => { if (s.raw === now.raw && a) showCover(s, a); drawPrev(s); }); }
+      if (s.r.sigOnly) showCover(s, '');
+      else if (now) { showCover(s, coverOf(now), now); if (needs(now)) itunes(now).then((a) => { if (s.raw === now.raw && a) showCover(s, a, now); drawPrev(s); }); }
       else showCover(s, '');
     }
     drawPrev(s); paintBg(s); progress();
@@ -279,8 +287,26 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
       if (Array.isArray(j.data)) { s.all = j.data.map(parse).filter((t) => !junk(t)).sort((a, b) => b.date - a.date); learn(s); }
     } catch (e) { /* on garde l'affichage précédent */ }
     render(s);
-    s.all.slice(0, 4).filter((t) => !t.cover && COV.o[t.raw] === undefined).forEach((t) => itunes(t).then(() => drawPrev(s)));
+    if (!s.r.sigOnly) s.all.slice(0, 4).filter(needs).forEach((t) => itunes(t).then(() => drawPrev(s)));
   };
+  // pochette qui ne se charge pas dans « Juste avant » ou dans la mosaïque
+  document.addEventListener('error', (e) => {
+    const im = e.target; if (!(im instanceof HTMLImageElement) || im.src.startsWith('data:')) return;
+    const sc = im.closest('.sc'), s = S.find((x) => x.el === sc); if (!s) return;
+    BAD.add(im.src);
+    if (im.closest('.prev')) {
+      im.src = s.r.sig;
+      const t = s.all.find((x) => x.raw === im.dataset.raw);
+      if (t && needs(t)) itunes(t).then(() => drawPrev(s));
+    } else if (im.closest('.bg')) {
+      // on remplace la case par une autre pochette de la radio
+      const ok = [...s.bgSet].filter((x) => !BAD.has(x));
+      im.classList.remove('in');
+      if (ok.length) { im.addEventListener('load', () => im.classList.add('in'), { once: true }); im.src = ok[Math.floor(Math.random() * ok.length)]; }
+      else im.style.visibility = 'hidden';
+    }
+  }, true);
+
   const loadAll = () => S.forEach(load);
   loadAll(); setInterval(loadAll, POLL);
 
