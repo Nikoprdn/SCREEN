@@ -40,12 +40,11 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
 .sc{--ink:#37333E;--muted:#6A6570;--bg:#F6F3EE;--line:rgba(55,51,62,.16);--veil:246,243,238;
   position:fixed;inset:0;overflow:hidden;visibility:hidden;background:var(--bg);color:var(--ink)}
 .sc.dark{--ink:#fff;--muted:rgba(255,255,255,.64);--bg:#0f0b15;--line:rgba(255,255,255,.18);--veil:15,11,21}
-.sc.red{--ink:#fff;--muted:rgba(255,255,255,.8);--bg:#E4032E;--line:rgba(255,255,255,.38);--veil:228,3,46}
 .sc.show{visibility:visible;z-index:1}
 
 /* fond : mosaïque des pochettes, teintée à la couleur de la radio */
 .bg{position:absolute;inset:0;overflow:hidden;display:grid;grid-template-columns:repeat(var(--n,9),minmax(0,1fr));gap:1.1vw;padding:0 1.1vw}
-.bg::before{content:"";position:absolute;inset:0;z-index:1;background:var(--tint);mix-blend-mode:color;opacity:.9}
+.bg::before{content:"";position:absolute;inset:0;z-index:1;background:var(--tint);mix-blend-mode:color;opacity:var(--to,.9)}
 .bg::after{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(var(--veil),.88) 0,rgba(var(--veil),0) 24%),radial-gradient(ellipse 72% 78% at 50% 52%,rgba(var(--veil),.95) 30%,rgba(var(--veil),.84) 62%,rgba(var(--veil),.62) 100%)}
 .col{display:flex;flex-direction:column;gap:1.1vw;animation:up var(--t,260s) linear var(--ph,0s) infinite;will-change:transform}
 .col:nth-child(even){animation-direction:reverse}
@@ -73,11 +72,6 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
 .bar{margin-top:4.4vh;height:3px;border-radius:3px;background:var(--line);overflow:hidden;max-width:34vw}
 .bar i{display:block;height:100%;width:0;background:var(--c);transition:width 1s linear}
 .bar[hidden]{display:none}
-.red .logo{filter:brightness(0) invert(1)}
-.red .dot,.red .bar i{--c:#fff}
-.red .cover img{background:rgba(255,255,255,.14);box-shadow:0 4vh 10vh -3vh rgba(90,0,18,.6)}
-.red .prev img{background:rgba(255,255,255,.14)}
-.red .bg::before{opacity:.55}
 .swap{transition:opacity .7s ease,transform .9s cubic-bezier(.16,.84,.12,1)}
 .out{opacity:0;transform:translateY(1.4vh)}
 .idle .kick i,.idle .bar{display:none}
@@ -129,7 +123,7 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
   const RELOAD = 6 * 3600 * 1000;                        // rechargement complet, par précaution
 
   const RADIOS = [
-    { key: 'montecarlo', id: 'radiomonaco', name: 'Monte-Carlo',  c: '#E4032E', ct: '#fff',    theme: 'red',  logo: BRAND.logo_mc,   sig: BRAND.sig_mc, idle: ['The Sound of', 'Monte-Carlo.'] },
+    { key: 'montecarlo', id: 'radiomonaco', name: 'Monte-Carlo',  c: '#E4032E', ct: '#E4032E', theme: '', to: .3, logo: BRAND.logo_mc, sig: BRAND.sig_mc, idle: ['The Sound of', 'Monte-Carlo.'] },
     { key: 'nightmood',  id: 'nightmood',   name: 'Night Mood',   c: '#8A5AA1', ct: '#c49be0', theme: 'dark', logo: BRAND.logo_nm_w, sig: BRAND.sig_nm, idle: ['La playlist', 'Night Mood.'] },
     { key: 'mixdj',      id: 'mixdj',       name: '100 % Mix DJ', c: '#F59C00', ct: '#D98700', theme: '',     logo: BRAND.logo_dj,   sig: BRAND.sig_dj, idle: ['100 %', 'Mix DJ.'] }
   ];
@@ -181,7 +175,7 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
   const S = LIST.map((r) => {
     const el = document.createElement('section');
     el.className = 'sc' + (r.theme ? ' ' + r.theme : '');
-    el.style.cssText = `--c:${r.c};--ct:${r.ct};--tint:${r.c}`;
+    el.style.cssText = `--c:${r.c};--ct:${r.ct};--tint:${r.c}` + (r.to ? `;--to:${r.to}` : '');
     el.innerHTML = `<div class="bg" aria-hidden="true"></div>
       <div class="lay">
         <img class="logo" alt="Radio Monaco ${esc(r.name)}" src="${r.logo}">
