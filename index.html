@@ -82,9 +82,14 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.5)}60%{box-shadow:0 0 0 .7vw rgba(255,255,255,0)}}
 .tt{font-weight:600;line-height:1.05;letter-spacing:-.02em;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 .3vh 2.4vh var(--cd)}
 .ar{color:rgba(255,255,255,.86);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .2vh 1.6vh var(--cd)}
-.bar{height:4px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:#fff;transition:width 1s linear}
+.bar{position:relative;height:4px;border-radius:4px;background:rgba(255,255,255,.3)}
+.bar i{display:block;position:relative;height:100%;width:0;border-radius:4px;background-color:#fff;transition:width 1s linear}
+/* le point de lecture bat en permanence : la barre reste vivante même quand elle avance très lentement (émissions d'une heure) */
+.bar i::before,.bar i::after{content:"";position:absolute;right:-5px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#fff}
+.bar i::before{animation:halo 2s cubic-bezier(.2,.6,.3,1) infinite}
+@keyframes halo{0%{transform:scale(1);opacity:.5}75%,100%{transform:scale(3.4);opacity:0}}
 .bar.off{visibility:hidden}
+#diag{position:fixed;left:1vw;bottom:1vh;z-index:99;padding:.8vh 1vw;border-radius:.6vw;background:rgba(0,0,0,.72);color:#fff;font:600 1.5vh/1.5 Barlow,Arial,sans-serif;white-space:pre}
 .swap .tt,.swap .ar{transition:opacity .7s ease,transform 1.1s cubic-bezier(.16,1,.3,1)}
 .swap .ar{transition-delay:.1s}
 .swap.out .tt,.swap.out .ar{opacity:0;transform:translateY(.5em);transition-duration:.35s;transition-delay:0s}
@@ -114,7 +119,9 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
 .colm .dot{background:var(--c);animation-name:pulseC}
 .colm .tt{text-shadow:none;font-weight:500}
 .colm .ar{color:#6A6570;text-shadow:none}
-.colm .bar i{background:var(--c)}
+.colm .bar i{background-color:var(--c);background-image:linear-gradient(100deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.5) 50%,rgba(255,255,255,0) 62%);background-size:240% 100%;background-repeat:no-repeat;animation:reflet 3.4s linear infinite}
+.colm .bar i::before,.colm .bar i::after{background:var(--c)}
+@keyframes reflet{0%{background-position:170% 0}100%{background-position:-70% 0}}
 .colm .cover img{box-shadow:0 3.5vh 8vh -3.5vh rgba(0,0,0,.45)}
 @keyframes pulseC{0%,100%{box-shadow:0 0 0 0 var(--c)}60%{box-shadow:0 0 0 .7vw transparent}}
 
@@ -378,7 +385,7 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
   });
   var sel = function (s, x) { return all$('[data-r="' + s.r.key + '"] ' + x); };
 
-  var tick = function () { var d = new Date(), t = fT.format(d), w = fW.format(d); all$('.clk').forEach(function (x) { x.textContent = t; }); all$('.dte').forEach(function (x) { x.textContent = w; }); };
+  var tick = function () { var d = new Date(Date.now() + (skew || 0)), t = fT.format(d), w = fW.format(d); all$('.clk').forEach(function (x) { x.textContent = t; }); all$('.dte').forEach(function (x) { x.textContent = w; }); };
   tick(); setInterval(tick, 1000);
 
   // ---------- pochette (fondu enchaîné) ----------
@@ -454,16 +461,50 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
     if (h === s.listHtml) return;   // rien de nouveau : on ne redessine pas (pas de clignotement des vignettes)
     s.listHtml = h; s.focus.querySelector('.list ol').innerHTML = h;
   };
-  var skew = 0;
-  // durée du titre en cours : réelle si l'écran l'a déjà vu passer, sinon iTunes, sinon la durée médiane de la radio
+  // ---------- barre de lecture ----------
+  // L'heure vient du serveur qui héberge la page (celle d'Infomaniak n'est pas lisible depuis une autre adresse) :
+  // la barre reste juste même si l'horloge de l'écran avance ou retarde.
+  var skew = 0, skewSeen = false;
+  var stamp = function () {
+    var t0 = Date.now();
+    return fetch(location.pathname + '?h=' + t0, { method: 'HEAD', cache: 'no-store' }).then(function (r) { var d = Date.parse(r.headers.get('date') || ''); if (!d) throw new Error('sans date'); return { d: d + 500, l: (t0 + Date.now()) / 2 }; });
+  };
+  var sync = function () {
+    if (!/^https?:$/.test(location.protocol)) return;
+    stamp().then(function (a) {
+      return new Promise(function (res) { setTimeout(res, 6000); }).then(stamp).then(function (b) {
+        if (Math.abs((b.d - a.d) - (b.l - a.l)) > 1600) return;   // l'heure du serveur n'avance pas comme celle de l'écran : c'est une copie en cache, on l'ignore
+        var k = b.d - b.l; skew = Math.abs(k) < 2500 ? 0 : k; skewSeen = true;
+      });
+    }).catch(function () { /* pas d'heure du serveur : on garde l'horloge de l'écran */ });
+  };
+  sync(); setInterval(sync, 20 * 60000);
+  // durée du titre en cours : réelle si l'écran l'a déjà vu passer, sinon iTunes, sinon la durée médiane de la radio.
+  // Une émission (DJ, programme d'une heure) dont on ne connaît pas la durée est comptée comme une émission, pas comme une chanson.
   var median = function (s) { var d = s.all.map(function (t) { return t.dur; }).filter(function (x) { return x >= 60; }).sort(function (a, b) { return a - b; }); return d.length ? d[Math.floor(d.length / 2)] : 210; };
-  var durOf = function (s) { return DUR.o[s.raw] ? { d: DUR.o[s.raw], sure: true } : { d: ITD.o[s.raw] || median(s), sure: false }; };
+  var LONG = function () { var m = 0; S.forEach(function (x) { if (x.r.dj && x.all.length) m = median(x); }); return m >= 900 ? m : 3600; };
+  var isShow = function (s) { var n = nowOf(s), a = n ? norm(n.title) : ''; return !!a && DJ.some(function (d) { return a.indexOf(d.n) === 0; }); };
+  var durOf = function (s, el) {
+    if (DUR.o[s.raw]) return { d: DUR.o[s.raw], sure: true, src: 'durée réelle' };
+    if (ITD.o[s.raw]) return { d: ITD.o[s.raw], sure: false, src: 'durée iTunes' };
+    var m = median(s);
+    if (m < 900 && (isShow(s) || el > Math.max(900, 3 * m))) return { d: Math.max(LONG(), el / 0.96), sure: false, src: 'émission longue' };
+    return { d: m, sure: false, src: 'durée moyenne de la radio' };
+  };
+  var mmss = function (x) { x = Math.max(0, Math.round(x)); return Math.floor(x / 60) + ':' + ('0' + (x % 60)).slice(-2); };
+  var DIAG = P.get('diag') ? document.body.appendChild(document.createElement('div')) : null; if (DIAG) DIAG.id = 'diag';
   var progress = function () {
+    var lines = [];
     S.forEach(function (s) {
       var off = !s.raw, w = 0;
-      if (!off) { var x = durOf(s), el = Math.max(0, (Date.now() + skew) / 1000 - s.start); w = Math.min(x.sure ? 100 : 96, (el / x.d) * 100); } // durée estimée : la barre ne se remplit jamais tout à fait
+      if (!off) {
+        var el = Math.max(0, (Date.now() + skew) / 1000 - s.start), x = durOf(s, el);
+        w = Math.min(x.sure ? 100 : 96, (el / x.d) * 100);   // durée estimée : la barre ne se remplit jamais tout à fait
+        lines.push(s.r.name + ' : ' + mmss(el) + ' / ' + mmss(x.d) + ' (' + x.src + ') → ' + w.toFixed(1) + ' %');
+      }
       sel(s, '.bar').forEach(function (b) { b.classList.toggle('off', off); if (!off) b.firstChild.style.width = w.toFixed(2) + '%'; });
     });
+    if (DIAG) DIAG.textContent = lines.join('\n') + '\nHorloge de l’écran : ' + (skewSeen ? (skew ? 'décalée de ' + (skew / 1000).toFixed(0) + ' s, corrigée' : 'à l’heure') : 'heure du serveur non lue') + ' · ' + new Date().toLocaleTimeString('fr-FR');
   };
   setInterval(progress, 1000);
 
@@ -485,9 +526,8 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
     clearTimeout(s.tk); s.tk = setTimeout(function () { var n = nowOf(s); if (n && s.raw === n.raw && !sel(s, '.swap.out').length) showCover(s, coverOf(s, n), n); drawList(s); paintWall(s); }, 300);
   };
   var load = function (s) {
-    var t0 = Date.now();
     fetch('https://metadata.infomaniak.com/api/radio/' + s.r.id + '/metadata-all-cover', { cache: 'no-store' })
-      .then(function (r) { var d = Date.parse(r.headers.get('date') || ''); if (d) skew = d + 500 - (t0 + Date.now()) / 2; return r.json(); })
+      .then(function (r) { return r.json(); })
       .then(function (j) { if (Array.isArray(j.data)) { s.all = j.data.map(parse).filter(function (t) { return !junk(t); }).sort(function (a, b) { return b.date - a.date; }); learn(s); } })
       .catch(function () { /* on garde l'affichage précédent */ })
       .then(function () {
