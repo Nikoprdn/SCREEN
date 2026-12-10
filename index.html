@@ -234,19 +234,52 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
     pending[t.raw] = p; return p;
   };
   var BAD = {};
-  // 100 % Mix DJ : visuels des émissions (podcasts Ausha), publiés par le site
-  var DJ = [];   // [{ n: nom normalisé, sub: DJ normalisé, imgs: [adresses] }]
+  // 100 % Mix DJ : les visuels sont des portraits de DJ (podcasts Ausha, publiés par le site).
+  // Règle : on n'affiche un portrait que si c'est celui du DJ annoncé à l'antenne ; sinon le sigle jaune.
+  /*<dj>*/
+  var DJ = [];   // [{ n: émission normalisée, res: [mots du DJ résident] ou null, eps: [{ g: [mots de l'invité] ou null, img }], imgs: [adresses] }]
+  var words = function (x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(function (w) { return w && w !== 'dj' && w !== 'and' && w !== 'et'; }); };
+  var near = function (a, b) {   // deux mots à une lettre près (« Yan » / « Yann »)
+    if (a.length < 3 || b.length < 3 || Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, d = 0;
+    while (i < a.length && j < b.length) {
+      if (a.charAt(i) === b.charAt(j)) { i++; j++; continue; }
+      if (++d > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return d + (a.length - i) + (b.length - j) <= 1;
+  };
+  var sameDj = function (A, B) {   // les mêmes noms, dans n'importe quel ordre ; une seule lettre d'écart tolérée sur un nom d'au moins 6 lettres
+    if (!A || !B || !A.length || A.length !== B.length) return false;
+    var left = B.slice(), miss = [];
+    A.forEach(function (w) { var k = left.indexOf(w); if (k < 0) miss.push(w); else left.splice(k, 1); });
+    if (!miss.length) return A.join('').length >= 2;
+    return miss.length === 1 && A.join('').length >= 6 && near(miss[0], left[0]);
+  };
+  // invité nommé par le titre d'un épisode : « Avec La Luna · 17 oct. » (ou « … with La Luna (… » chez Ausha)
+  var guest = function (t) { t = String(t || ''); var m = t.match(/^\s*avec\s+(.+?)\s*(?:·|\||$)/i) || t.match(/\bwith\s+(.+?)\s*(?:\(|·|\||$)/i); var g = m ? words(m[1]) : []; return g.length ? g : null; };
+  var djShow = function (x) {
+    var eps = (x.eps || []).map(function (e) { return { g: guest(e.t), img: String(e.img || '').replace('_400x400.', '_1400x1400.') }; }).filter(function (e) { return e.img; });
+    var sub = String(x.sub || ''), res = /^\s*by\s+/i.test(sub) ? words(sub.replace(/^\s*by\s+/i, '')) : [];
+    return { n: norm(x.name), res: res.length ? res : null, eps: eps, imgs: eps.map(function (e) { return e.img; }).filter(function (u, i, a) { return a.indexOf(u) === i; }) };
+  };
   var djCover = function (t) {
-    var a = norm(t.title), b = norm(t.artist), hit = null;
-    if (!a && !b) return '';
-    DJ.forEach(function (d) {
-      if (hit) return;
-      if ((a && (a.indexOf(d.n) === 0 || d.n.indexOf(a) === 0)) || (b && (b.indexOf(d.n) === 0)) || (d.sub && ((b && (b === d.sub || d.sub.indexOf(b) >= 0 || b.indexOf(d.sub) >= 0)) || (a && a.indexOf(d.sub) >= 0)))) hit = d;
-    });
-    if (!hit) return '';
-    for (var i = 0; i < hit.imgs.length; i++) if (!BAD[hit.imgs[i]]) return hit.imgs[i];
+    var a = norm(t.title), who = words(t.artist), i, u;
+    var mine = function (d) { return !!a && (a.indexOf(d.n) === 0 || (a.length >= 5 && d.n.indexOf(a) === 0)); };
+    var first = function (L) { for (var k = 0; k < L.length; k++) if (!BAD[L[k].img]) return L[k].img; return ''; };
+    var order = DJ.filter(mine).concat(DJ.filter(function (d) { return !mine(d); }));   // l'émission annoncée d'abord
+    if (who.length) {
+      // 1. un épisode qui nomme ce DJ (les invités de Be My Guest)
+      for (i = 0; i < order.length; i++) { u = first(order[i].eps.filter(function (e) { return sameDj(e.g, who); })); if (u) return u; }
+      // 2. l'émission dont ce DJ est le résident
+      for (i = 0; i < order.length; i++) if (sameDj(order[i].res, who)) { u = first(order[i].eps.filter(function (e) { return !e.g; })); if (u) return u; }
+      return '';
+    }
+    // pas de nom de DJ à l'antenne : seulement l'émission annoncée, si elle a un résident
+    for (i = 0; i < order.length; i++) if (mine(order[i]) && order[i].res) return first(order[i].eps.filter(function (e) { return !e.g; }));
     return '';
   };
+  /*</dj>*/
   // pochette d'un titre : celle d'Infomaniak ; sinon celle d'iTunes vérifiée (100 % Mix DJ : le visuel de l'émission)
   var coverOf = function (s, t) { return !t ? '' : (t.cover && !BAD[t.cover] ? t.cover : '') || (s.r.dj ? djCover(t) : (COV.o[t.raw] && !BAD[COV.o[t.raw]] ? COV.o[t.raw] : '')); };
   var djy = function (s, src) { return s.r.dj && src && src !== s.r.sig ? 'djy' : ''; };
@@ -392,9 +425,7 @@ body{font-family:'Barlow','Helvetica Neue',Helvetica,sans-serif;-webkit-font-smo
   }, true);
   var loadDj = function () {
     fetch('https://nikoprdn.github.io/RM-test/app-podcasts.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) {
-      var L = (j.shows || []).filter(function (x) { return x.feed === 'mixdj'; }).map(function (x) {
-        return { n: norm(x.name), sub: norm(String(x.sub || '').replace(/^by\s+/i, '')), imgs: (x.eps || []).map(function (e) { return String(e.img || '').replace('_400x400.', '_1400x1400.'); }).filter(function (u, i, a) { return u && a.indexOf(u) === i; }) };
-      }).filter(function (d) { return d.n && d.imgs.length; });
+      var L = (j.shows || []).filter(function (x) { return x.feed === 'mixdj'; }).map(djShow).filter(function (d) { return d.n && d.imgs.length; });
       if (!L.length) return;
       DJ = L;
       S.forEach(function (s) { if (!s.r.dj) return; showCover(s, coverOf(s, nowOf(s)), nowOf(s)); drawList(s); paintWall(s); });
